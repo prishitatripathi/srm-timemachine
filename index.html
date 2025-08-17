@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRM TimeMachine - Elite AI Advisor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0a1a;
+            --card-bg: rgba(17, 24, 39, 0.6);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-color: #d1d5db;
+            --text-muted-color: #9ca3af;
+            --primary-color: #4f46e5;
+            --header-glow-1: #818cf8;
+            --header-glow-2: #c084fc;
+            --header-glow-3: #f472b6;
+        }
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.5s ease;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        #particles-js {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            top: 0;
+            left: 0;
+        }
+        .scanline-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%);
+            background-size: 100% 6px;
+            z-index: 9999;
+            animation: scan 15s linear infinite;
+        }
+        @keyframes scan {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 100vh; }
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .card {
+            background-color: var(--card-bg); 
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color); 
+            border-radius: 1rem;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before, .card::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: var(--header-glow-1);
+            border-style: solid;
+            transition: all 0.3s ease;
+            opacity: 0.5;
+        }
+        .card::before {
+            top: 10px;
+            left: 10px;
+            border-width: 2px 0 0 2px;
+        }
+        .card::after {
+            bottom: 10px;
+            right: 10px;
+            border-width: 0 2px 2px 0;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(79, 70, 229, 0.3);
+            border-color: rgba(129, 140, 248, 0.5);
+        }
+        .pathway-badge {
+            padding: 0.25rem 1rem; border-radius: 9999px; font-weight: 600;
+            font-size: 1rem; text-align: center; border: 1px solid;
+            transition: all 0.3s ease;
+        }
+        .pathway-Dream { border-color: #4ade80; color: #4ade80; background-color: rgba(74, 222, 128, 0.1); box-shadow: 0 0 15px rgba(74, 222, 128, 0.3); }
+        .pathway-Product { border-color: #60a5fa; color: #60a5fa; background-color: rgba(96, 165, 250, 0.1); box-shadow: 0 0 15px rgba(96, 165, 250, 0.3); }
+        .pathway-Service { border-color: #facc15; color: #facc15; background-color: rgba(250, 204, 21, 0.1); box-shadow: 0 0 15px rgba(250, 204, 21, 0.3); }
+        .pathway-Risk { border-color: #f87171; color: #f87171; background-color: rgba(248, 113, 113, 0.1); box-shadow: 0 0 15px rgba(248, 113, 113, 0.3); }
+        .slider-track { background: rgba(75, 85, 99, 0.5); }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+            background: var(--header-glow-1); cursor: pointer; border-radius: 50%;
+            box-shadow: 0 0 5px var(--header-glow-1), 0 0 10px var(--header-glow-1);
+            transition: transform 0.2s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        #chat-container { scroll-behavior: smooth; }
+        .chat-message { max-width: 80%; padding: 0.75rem 1rem; border-radius: 1rem; word-wrap: break-word; animation: fadeIn 0.5s ease; }
+        .user-message { background-color: var(--primary-color); color: white; border-bottom-right-radius: 0.25rem; align-self: flex-end; }
+        .bot-message { background-color: #374151; color: var(--text-color); border-bottom-left-radius: 0.25rem; align-self: flex-start; }
+        .bot-message h1, .bot-message h2, .bot-message h3, .bot-message h4 { font-weight: bold; color: white; margin-top: 1rem; margin-bottom: 0.5rem; }
+        .bot-message h1 { font-size: 1.5rem; } .bot-message h2 { font-size: 1.25rem; } .bot-message h3 { font-size: 1.1rem; } .bot-message h4 { font-size: 1rem; }
+        .bot-message ul { list-style-type: disc; padding-left: 1.25rem; margin-top: 0.5rem;}
+        .bot-message ol { list-style-type: decimal; padding-left: 1.25rem; margin-top: 0.5rem;}
+        .bot-message li { margin-bottom: 0.25rem; }
+        .bot-message strong { color: #c7d2fe; } .bot-message em { font-style: italic; color: #a5b4fc; }
+        .bot-message input[type="checkbox"] { margin-right: 0.75rem; height: 1.1rem; width: 1.1rem; border-radius: 0.25rem; background-color: #4b5563; border-color: #6b7280; }
+        .typing-indicator span {
+            height: 8px; width: 8px; margin: 0 2px; background-color: #9ca3af; border-radius: 50%;
+            display: inline-block; animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; } .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1.0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(17, 24, 39, 0.9); backdrop-filter: blur(8px);
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; transition: all 0.3s ease-in-out; z-index: 50;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content {
+            background-color: #1f2937; border-radius: 1rem; padding: 2rem;
+            width: 90%; max-width: 800px; border: 1px solid rgba(255, 255, 255, 0.1);
+            transform: scale(0.95); transition: all 0.3s ease-in-out;
+        }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .glowing-text {
+            background: -webkit-linear-gradient(45deg, var(--header-glow-1), var(--header-glow-2), var(--header-glow-3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: glow 8s ease-in-out infinite, glitch 1.5s linear infinite;
+        }
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 8px var(--header-glow-1), 0 0 16px var(--header-glow-2); }
+            50% { text-shadow: 0 0 16px var(--header-glow-3), 0 0 24px var(--header-glow-1); }
+        }
+        @keyframes glitch {
+            2%,64%{ transform: translate(1px,0) skew(0deg); }
+            4%,60%{ transform: translate(-1px,0) skew(0deg); }
+            62%{ transform: translate(0,0) skew(2deg); }
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border-bottom: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .nav-link.active, .nav-link:hover {
+            background-color: rgba(79, 70, 229, 0.2);
+            color: #c7d2fe;
+            border-bottom-color: var(--header-glow-1);
+            text-shadow: 0 0 10px var(--header-glow-1);
+        }
+        .page {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .page.active {
+            display: block;
+        }
+        .system-log {
+            height: 150px;
+            overflow-y: scroll;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.8rem;
+            background-color: rgba(0,0,0,0.3);
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+        }
+    </style>
+</head>
+<body class="text-gray-200 min-h-screen p-4">
+    <div class="scanline-overlay"></div>
+    <div id="particles-js"></div>
+    <div class="w-full max-w-7xl mx-auto flex flex-col h-screen">
+        <header class="text-center mb-4">
+            <h1 class="text-4xl font-extrabold text-white font-orbitron glowing-text">SRM TimeMachine 🔮</h1>
+            <p class="text-lg text-gray-400 mt-1">Elite AI Placement Advisor</p>
+        </header>
+
+        <nav class="flex justify-center items-center space-x-2 md:space-x-4 mb-8 card p-2">
+            <a href="#" class="nav-link font-orbitron active" data-page="dashboard">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" /></svg>
+                Dashboard
+            </a>
+            <a href="#" class="nav-link font-orbitron" data-page="chat">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zM7 8H5v2h2V8zm2 0h2v2H9V8zm6 0h-2v2h2V8z" clip-rule="evenodd" /></svg>
+                Oracle
+            </a>
+            <a href="#" class="nav-link font-orbitron" data-page="analytics">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" /></svg>
+                Analytics
+            </a>
+            <a href="#" class="nav-link font-orbitron" data-page="resources">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M9 4.804A7.968 7.968 0 0010 4c.74 0 1.453.104 2.148.292A6.963 6.963 0 0110 3a6.963 6.963 0 01-2.148 1.292z" /><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.973 4.973 0 00-1.83.965 1 1 0 101.26 1.559A3.001 3.001 0 0110 7v1a1 1 0 102 0V8a3 3 0 01-1.17-5.833zM9 12a1 1 0 112 0v3a1 1 0 11-2 0v-3z" clip-rule="evenodd" /></svg>
+                Resources
+            </a>
+            <a href="#" class="nav-link font-orbitron" data-page="settings">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01-.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" /></svg>
+                Settings
+            </a>
+        </nav>
+
+        <main class="flex-grow">
+            <!-- Page: Chrono-Dashboard -->
+            <div id="page-dashboard" class="page active">
+                <div class="w-full h-full grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="flex flex-col gap-8">
+                        <div class="card p-6 h-full">
+                            <div class="flex justify-between items-center mb-6">
+                                <h2 class="text-2xl font-bold text-white font-orbitron">Readiness Profile</h2>
+                            </div>
+                            <div class="space-y-8">
+                                <div>
+                                    <label class="text-md font-medium text-gray-300">CGPA: <span id="cgpaValue" class="font-semibold text-indigo-400">8.5</span></label>
+                                    <input type="range" id="cgpa" min="0" max="10" step="0.1" value="8.5" class="w-full h-2 mt-2 rounded-lg appearance-none cursor-pointer slider-track">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between items-center">
+                                        <label class="text-md font-medium text-gray-300">Technical Skills: <span id="techSkillsValue" class="font-semibold text-indigo-400">70</span>/100</label>
+                                        <button id="skill-calculator-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-1 px-3 rounded-lg text-xs transition-transform transform hover:scale-105">Calculate Score</button>
+                                    </div>
+                                    <input type="range" id="techSkills" min="1" max="100" step="1" value="70" class="w-full h-2 mt-2 rounded-lg appearance-none cursor-pointer slider-track">
+                                </div>
+                                <div>
+                                    <label class="text-md font-medium text-gray-300">Projects/Internships: <span id="projectsValue" class="font-semibold text-indigo-400">3</span>/10</label>
+                                    <input type="range" id="projects" min="0" max="10" step="1" value="3" class="w-full h-2 mt-2 rounded-lg appearance-none cursor-pointer slider-track">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-8">
+                         <div class="card p-6">
+                            <h2 class="text-2xl font-bold text-white font-orbitron mb-4">Live Status</h2>
+                             <div class="space-y-4">
+                                 <div>
+                                     <p class="text-gray-400">Readiness Score: <span id="readinessScore" class="font-bold text-xl text-white">78.50</span> / 100</p>
+                                     <div class="w-full bg-gray-700 rounded-full h-2.5 mt-2"><div id="scoreBar" class="bg-gradient-to-r from-indigo-500 to-purple-500 h-2.5 rounded-full transition-all duration-500" style="width: 78.50%;"></div></div>
+                                 </div>
+                                 <div class="flex justify-between items-center">
+                                     <span class="text-gray-400">Pathway:</span>
+                                     <div id="pathwayResult" class="pathway-badge pathway-Product">Product Co. Ready</div>
+                                 </div>
+                             </div>
+                        </div>
+                         <div class="card p-6">
+                            <h2 class="text-2xl font-bold text-white font-orbitron mb-4">Temporal Projection</h2>
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="grad-year" class="text-md font-medium text-gray-300">Graduation Year:</label>
+                                    <input type="number" id="grad-year" value="2025" class="mt-1 block w-full bg-gray-800 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                </div>
+                                <button id="projection-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105">Project Future</button>
+                                <div id="projection-result" class="text-center mt-2"></div>
+                            </div>
+                         </div>
+                    </div>
+                     <div class="flex flex-col gap-8">
+                         <div class="card p-6">
+                            <h2 class="text-2xl font-bold text-white font-orbitron mb-4">Chronometer</h2>
+                            <div class="text-center">
+                                <p id="current-time" class="text-4xl font-mono"></p>
+                                <p id="current-date" class="text-lg text-gray-400"></p>
+                                <p id="current-location" class="text-sm text-gray-500 mt-2"></p>
+                            </div>
+                         </div>
+                         <div class="card p-6">
+                            <h2 class="text-2xl font-bold text-white font-orbitron mb-4">System Log</h2>
+                            <div id="system-log" class="system-log"></div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Oracle Chamber (Chat) -->
+            <div id="page-chat" class="page">
+                 <div class="card flex flex-col h-[75vh]">
+                    <div class="p-4 border-b border-gray-700 flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-white font-orbitron">AI Placement Advisor</h2>
+                        <div class="relative">
+                            <select id="goal-selector" class="bg-gray-700 border border-gray-600 rounded-lg py-1 px-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="">Set Goal...</option>
+                                <option value="Dream">Dream Co. Ready</option>
+                                <option value="Product">Product Co. Ready</option>
+                                <option value="Service">Service Co. Ready</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="chat-container" class="flex-grow p-4 flex flex-col space-y-4 overflow-y-auto"></div>
+                    <div id="typing-indicator" class="p-4 hidden"><div class="bot-message inline-block"><div class="typing-indicator"><span></span><span></span><span></span></div></div></div>
+                    <div class="p-4 border-t border-gray-700">
+                        <form id="chat-form" class="flex items-center space-x-4">
+                            <input type="text" id="chat-input" placeholder="Ask for a roadmap, or type 'Start mock interview'..." class="w-full bg-gray-700 border border-gray-600 rounded-lg py-2 px-4 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105">Send</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Quantum Analytics -->
+            <div id="page-analytics" class="page">
+                <div class="card p-6">
+                    <h2 class="text-3xl font-bold text-white font-orbitron mb-6">Quantum Analytics</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-xl font-bold text-white mb-4">Peer Comparison (SRM Ghaziabad)</h3>
+                            <canvas id="analyticsChart"></canvas>
+                        </div>
+                         <div>
+                            <h3 class="text-xl font-bold text-white mb-4">Skill Breakdown</h3>
+                            <canvas id="skillChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Page: Resource Hub -->
+            <div id="page-resources" class="page">
+                <div class="card p-6">
+                    <h2 class="text-3xl font-bold text-white font-orbitron mb-6">Resource Hub</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <a href="https://sp.srmist.edu.in/srmiststudentportal/students/loginManager/youLogin.jsp" target="_blank" class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-700/50 transition-colors">
+                            <h3 class="font-bold text-lg text-indigo-400">SRM Student Portal</h3>
+                            <p class="text-gray-400 text-sm">Access the official SRMIST student portal.</p>
+                        </a>
+                        <a href="https://www.geeksforgeeks.org/system-design-tutorial/" target="_blank" class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-700/50 transition-colors">
+                            <h3 class="font-bold text-lg text-indigo-400">System Design Primer</h3>
+                            <p class="text-gray-400 text-sm">A comprehensive guide to system design concepts.</p>
+                        </a>
+                        <a href="https://leetcode.com/problemset/all/" target="_blank" class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-700/50 transition-colors">
+                            <h3 class="font-bold text-lg text-indigo-400">LeetCode Problemset</h3>
+                            <p class="text-gray-400 text-sm">Practice your coding skills with a vast problem library.</p>
+                        </a>
+                        <a href="https://www.thebalancecareers.com/what-is-the-star-interview-response-technique-2061629" target="_blank" class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-700/50 transition-colors">
+                            <h3 class="font-bold text-lg text-indigo-400">Behavioral Interview Guide</h3>
+                            <p class="text-gray-400 text-sm">Master the STAR method for interview success.</p>
+                        </a>
+                        <a href="https://roadmap.sh/" target="_blank" class="bg-gray-800/50 p-4 rounded-lg hover:bg-gray-700/50 transition-colors">
+                            <h3 class="font-bold text-lg text-indigo-400">Developer Roadmaps</h3>
+                            <p class="text-gray-400 text-sm">Community-driven roadmaps for various tech stacks.</p>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page: Settings -->
+            <div id="page-settings" class="page">
+                <div class="card p-6">
+                    <h2 class="text-3xl font-bold text-white font-orbitron mb-6">Settings</h2>
+                    <div>
+                        <label for="theme-selector" class="block text-lg font-medium text-gray-300">Theme</label>
+                        <select id="theme-selector" class="mt-2 block w-full bg-gray-800 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            <option value="default">Default</option>
+                            <option value="nebula">Nebula</option>
+                            <option value="cyberspace">Cyberspace</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="resume-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-3xl font-bold text-white font-orbitron">Resume Analyzer</h3>
+                <button id="close-resume-modal" class="text-gray-400 text-3xl hover:text-white">&times;</button>
+            </div>
+            <p class="text-gray-400 mb-4">Upload your resume file (.txt) below. The AI will provide a score and actionable feedback.</p>
+            <input type="file" id="resume-file-input" accept=".txt" class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+            <button id="analyze-resume-btn" class="mt-4 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105">Analyze Now</button>
+        </div>
+    </div>
+
+    <div id="skill-calculator-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-3xl font-bold text-white font-orbitron">Skill Calculator</h3>
+                <button id="close-skill-modal" class="text-gray-400 text-3xl hover:text-white">&times;</button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label for="leetcode-problems" class="block text-sm font-medium text-gray-300">LeetCode Problems Solved (approx.)</label>
+                    <input type="number" id="leetcode-problems" value="100" class="mt-1 block w-full bg-gray-800 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                </div>
+                <div>
+                    <label for="dev-skill" class="block text-sm font-medium text-gray-300">Primary Development Skill</label>
+                    <select id="dev-skill" class="mt-1 block w-full bg-gray-800 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        <option value="0">None</option>
+                        <option value="30" selected>Web Development</option>
+                        <option value="30">Mobile Development</option>
+                        <option value="30">Machine Learning / AI</option>
+                        <option value="30">Cybersecurity</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="certifications" class="block text-sm font-medium text-gray-300">Number of Relevant Certifications</label>
+                    <input type="number" id="certifications" value="2" class="mt-1 block w-full bg-gray-800 border border-gray-600 rounded-md shadow-sm py-2 px-3 text-white focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                </div>
+            </div>
+            <button id="calculate-skill-score-btn" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105">Calculate & Update Score</button>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script>
+        // --- Particle.js Background ---
+        particlesJS("particles-js", {
+            "particles": { "number": { "value": 80, "density": { "enable": true, "value_area": 800 } }, "color": { "value": "#ffffff" }, "shape": { "type": "circle" }, "opacity": { "value": 0.5, "random": false }, "size": { "value": 3, "random": true }, "line_linked": { "enable": true, "distance": 150, "color": "#ffffff", "opacity": 0.4, "width": 1 }, "move": { "enable": true, "speed": 6, "direction": "none", "out_mode": "out" } },
+            "interactivity": { "detect_on": "canvas", "events": { "onhover": { "enable": true, "mode": "repulse" }, "onclick": { "enable": true, "mode": "push" } } },
+            "retina_detect": true
+        });
+
+        // --- App State ---
+        let state = {
+            profile: { cgpa: 8.5, techSkills: 70, projects: 3 },
+            chatHistory: [],
+            inInterviewMode: false,
+        };
+
+        // --- DOM Elements ---
+        let elements = {};
+
+        // --- Configuration ---
+        const WEIGHTS = { cgpa: 0.45, techSkills: 0.35, projects: 0.20 };
+        const PATHWAY_THRESHOLDS = {
+            'Dream': { threshold: 90, label: 'Dream Co. Ready' },
+            'Product': { threshold: 75, label: 'Product Co. Ready' },
+            'Service': { threshold: 60, label: 'Service Co. Ready' },
+            'Risk': { threshold: 0, label: 'High-Risk Zone' }
+        };
+        const themes = {
+            default: {
+                '--bg-color': '#0a0a1a',
+                '--card-bg': 'rgba(17, 24, 39, 0.6)',
+                '--primary-color': '#4f46e5',
+                '--header-glow-1': '#818cf8',
+                '--header-glow-2': '#c084fc',
+                '--header-glow-3': '#f472b6',
+            },
+            nebula: {
+                '--bg-color': '#1d1a39',
+                '--card-bg': 'rgba(49, 46, 88, 0.6)',
+                '--primary-color': '#9f7aea',
+                '--header-glow-1': '#f47174',
+                '--header-glow-2': '#f79489',
+                '--header-glow-3': '#f8a5a2',
+            },
+            cyberspace: {
+                '--bg-color': '#001219',
+                '--card-bg': 'rgba(0, 29, 38, 0.6)',
+                '--primary-color': '#0a9396',
+                '--header-glow-1': '#0a9396',
+                '--header-glow-2': '#94d2bd',
+                '--header-glow-3': '#e9d8a6',
+            }
+        };
+
+        // --- UI & Core Logic ---
+        function applyTheme(themeName) {
+            const theme = themes[themeName];
+            for (const [key, value] of Object.entries(theme)) {
+                document.documentElement.style.setProperty(key, value);
+            }
+        }
+
+        function updateStatus() {
+            const profile = state.profile;
+            elements.cgpaValue.textContent = parseFloat(profile.cgpa).toFixed(1);
+            elements.techSkillsValue.textContent = profile.techSkills;
+            elements.projectsValue.textContent = profile.projects;
+
+            const score = calculateReadinessScore(profile);
+            const pathwayKey = predictPathway(score);
+            
+            elements.readinessScoreEl.textContent = score.toFixed(2);
+            elements.scoreBar.style.width = `${score}%`;
+            elements.pathwayResult.textContent = PATHWAY_THRESHOLDS[pathwayKey].label;
+            elements.pathwayResult.className = 'pathway-badge';
+            elements.pathwayResult.classList.add(`pathway-${pathwayKey}`);
+        }
+
+        function calculateReadinessScore({cgpa, techSkills, projects}) {
+            const normalizedCgpa = (cgpa / 10.0) * 100;
+            const score = (normalizedCgpa * WEIGHTS.cgpa) + (techSkills * WEIGHTS.techSkills) + ((projects * 10) * WEIGHTS.projects);
+            return Math.min(score, 100);
+        }
+
+        function predictPathway(score) {
+            for (const [key, value] of Object.entries(PATHWAY_THRESHOLDS).sort((a, b) => b[1].threshold - a[1].threshold)) {
+                if (score >= value.threshold) return key;
+            }
+            return 'Risk';
+        }
+        
+        function handleSliderChange() {
+            state.profile.cgpa = elements.cgpaSlider.value;
+            state.profile.techSkills = elements.techSkillsSlider.value;
+            state.profile.projects = elements.projectsSlider.value;
+            updateStatus();
+        }
+
+        // --- Chat Logic ---
+        function markdownToHtml(text) {
+            text = text.replace(/^#### (.*$)/gim, '<h4>$1</h4>');
+            text = text.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+            text = text.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+            text = text.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            text = text.replace(/^\s*[\*-][ \t](.*)/gm, '<ul><li>$1</li></ul>')
+                       .replace(/\n\s*[\*-][ \t](.*)/g, '<li>$1</li>');
+            text = text.replace(/<\/ul>\s*<ul>/g, '');
+            text = text.replace(/\n/g, '<br>');
+            return text;
+        }
+
+        function renderChat() {
+            elements.chatContainer.innerHTML = '';
+            state.chatHistory.forEach(msg => addMessage(msg.sender, msg.message, msg.tasks));
+        }
+
+        function addMessage(sender, message, tasks = []) {
+            const messageElement = document.createElement('div');
+            messageElement.className = `chat-message ${sender}-message`;
+            
+            let contentHTML = "";
+            if (sender === 'bot') {
+                contentHTML = markdownToHtml(message);
+            } else {
+                const tempDiv = document.createElement('div');
+                tempDiv.textContent = message;
+                contentHTML = tempDiv.innerHTML;
+            }
+
+            if (tasks && tasks.length > 0) {
+                contentHTML += '<ul>';
+                tasks.forEach((task, index) => {
+                    contentHTML += `<li><input type="checkbox" id="task-${Date.now()}-${index}" class="mr-3"><label for="task-${Date.now()}-${index}">${task.description}</label></li>`;
+                });
+                contentHTML += '</ul>';
+            }
+            
+            messageElement.innerHTML = contentHTML;
+            elements.chatContainer.appendChild(messageElement);
+            elements.chatContainer.scrollTop = elements.chatContainer.scrollHeight;
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const userMessage = elements.chatInput.value.trim();
+            if (!userMessage) return;
+
+            state.chatHistory.push({ sender: 'user', message: userMessage });
+            renderChat();
+            
+            elements.chatInput.value = '';
+
+            if (userMessage.toLowerCase().includes("start mock interview")) {
+                state.inInterviewMode = true;
+            } else if (userMessage.toLowerCase().includes("end interview")) {
+                state.inInterviewMode = false;
+            }
+
+            getAIResponse(userMessage);
+        }
+
+        // --- Backup AI Logic (No External API) ---
+        function getAIResponse(userMessage) {
+            elements.typingIndicator.style.display = 'block';
+            elements.chatContainer.scrollTop = elements.chatContainer.scrollHeight;
+            
+            setTimeout(() => {
+                let botMessageText;
+                const lowerUserMessage = userMessage.toLowerCase();
+
+                if (lowerUserMessage.includes("start mock interview")) {
+                    botMessageText = "Of course. Let's begin the mock interview. \n\n**Question 1:** Tell me about a challenging project you worked on.";
+                } else if (lowerUserMessage.includes("roadmap") || lowerUserMessage.includes("plan") || lowerUserMessage.includes("dream co")) {
+                    botMessageText = "### Roadmap to a Dream Company:\n\n**Phase 1: Foundation (1-2 Months)**\n- Master a programming language (Python or C++).\n- Solve 50-100 LeetCode Easy/Medium problems.\n- Keep an eye on the SRM placement portal for workshops.\n\n**Phase 2: Development (2-3 Months)**\n- Build a full-stack project (e.g., a blog, e-commerce site).\n- Learn Git and deploy your project.\n\n**Phase 3: Specialization & Interview Prep (1-2 Months)**\n- Dive deep into a specialization (AI/ML, Web Dev).\n- Do mock interviews and prepare for companies like TCS, Infosys, and Wipro that frequently visit the Ghaziabad campus.";
+                } else if (lowerUserMessage.startsWith("/analyze_resume")) {
+                    botMessageText = "### Resume Analysis:\n\n**Overall Score: 85/100**\n\n**Strengths:**\n- Strong project section with clear outcomes.\n- Good use of action verbs.\n\n**Improvements:**\n- Quantify achievements more. Instead of 'Improved performance', say 'Improved API response time by 30%'.\n- Tailor skills section to the job description.";
+                } else {
+                    botMessageText = `That's an interesting question about "${userMessage}". While my expertise is in placement roadmaps and mock interviews, I can tell you that focusing on your core technical skills and building strong projects is always a great step forward. What's one area you'd like to focus on today?`;
+                }
+
+                const botMessage = { sender: 'bot', message: botMessageText };
+                state.chatHistory.push(botMessage);
+                renderChat();
+                elements.typingIndicator.style.display = 'none';
+            }, 1500);
+        }
+        
+        // --- Analytics ---
+        let analyticsChart = null;
+        let skillChart = null;
+        const mockAnalyticsData = {
+            'Dream': { cgpa: 9.2, techSkills: 90, projects: 6 },
+            'Product': { cgpa: 8.6, techSkills: 78, projects: 4 },
+        };
+
+        function renderAnalyticsCharts() {
+            if (analyticsChart) analyticsChart.destroy();
+            const ctx = elements.analyticsChartEl.getContext('2d');
+            analyticsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['CGPA (out of 10)', 'Tech Skills (out of 100)', 'Projects (out of 10)'],
+                    datasets: [
+                        { label: 'Your Profile', data: [state.profile.cgpa, state.profile.techSkills, state.profile.projects], backgroundColor: 'rgba(129, 140, 248, 0.8)' },
+                        { label: 'Avg. Placed SRM Ghaziabad Student', data: Object.values(mockAnalyticsData.Product), backgroundColor: 'rgba(96, 165, 250, 0.5)' }
+                    ]
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#d1d5db' } } }, scales: { y: { beginAtZero: true, ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#9ca3af' }, grid: { color: 'rgba(255,255,255,0.1)' } } } }
+            });
+
+            if(skillChart) skillChart.destroy();
+            const skillCtx = elements.skillChartEl.getContext('2d');
+            skillChart = new Chart(skillCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Academics (CGPA)', 'Technical Skills', 'Practical Experience (Projects)'],
+                    datasets: [{
+                        data: [
+                            calculateReadinessScore({ ...state.profile, techSkills: 0, projects: 0 }),
+                            calculateReadinessScore({ ...state.profile, cgpa: 0, projects: 0 }),
+                            calculateReadinessScore({ ...state.profile, cgpa: 0, techSkills: 0 })
+                        ],
+                        backgroundColor: ['rgba(129, 140, 248, 0.8)', 'rgba(74, 222, 128, 0.8)', 'rgba(96, 165, 250, 0.8)'],
+                        borderColor: '#1f2937'
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'top', labels: { color: '#d1d5db' } } } }
+            });
+        }
+        
+        // --- Resume Modal ---
+        function handleResumeAnalysis() {
+            const file = elements.resumeFileInput.files[0];
+            if (!file) {
+                alert("Please select a resume file to analyze.");
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const resumeText = event.target.result;
+                const userMessage = `/analyze_resume ${resumeText}`;
+                
+                state.chatHistory.push({ sender: 'user', message: 'Analyzing my uploaded resume...' });
+                renderChat();
+                showPage('chat');
+                getAIResponse(userMessage);
+            };
+            
+            reader.readAsText(file);
+            elements.resumeModal.classList.remove('active');
+        }
+
+        // --- Skill Calculator ---
+        function handleSkillCalculation() {
+            const problems = parseInt(elements.leetcodeProblems.value) || 0;
+            const devSkill = parseInt(elements.devSkill.value) || 0;
+            const certs = parseInt(elements.certifications.value) || 0;
+
+            const leetcodeScore = Math.min((problems / 200) * 60, 60);
+            const certsScore = Math.min(certs * 2, 10);
+            
+            const totalScore = Math.round(leetcodeScore + devSkill + certsScore);
+            
+            elements.techSkillsSlider.value = totalScore;
+            handleSliderChange();
+            elements.skillCalculatorModal.classList.remove('active');
+        }
+
+        // --- Page Navigation ---
+        function showPage(pageId) {
+            elements.pages.forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(`page-${pageId}`).classList.add('active');
+
+            elements.navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.page === pageId) {
+                    link.classList.add('active');
+                }
+            });
+
+            if (pageId === 'analytics') {
+                renderAnalyticsCharts();
+            }
+        }
+
+        // --- Time & Log ---
+        function updateTime() {
+            if (!elements.currentTimeEl) return;
+            const now = new Date();
+            elements.currentTimeEl.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            elements.currentDateEl.textContent = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function updateLog(message) {
+            if (!elements.systemLogEl) return;
+            const logEntry = document.createElement('p');
+            logEntry.innerHTML = `<span class="text-gray-500">${new Date().toLocaleTimeString()}</span> &gt; ${message}`;
+            elements.systemLogEl.appendChild(logEntry);
+            elements.systemLogEl.scrollTop = elements.systemLogEl.scrollHeight;
+        }
+
+        // --- Temporal Projection ---
+        function handleProjection() {
+            const gradYear = parseInt(elements.gradYearInput.value);
+            const currentYear = new Date().getFullYear();
+            const score = calculateReadinessScore(state.profile);
+            let projectionHTML = "";
+
+            if (!gradYear || gradYear < currentYear) {
+                projectionHTML = `<p class="text-red-400">Please enter a valid future graduation year.</p>`;
+            } else {
+                const pathwayKey = predictPathway(score);
+                const pathway = PATHWAY_THRESHOLDS[pathwayKey];
+                projectionHTML = `
+                    <p class="text-gray-400">Projection for ${gradYear}:</p>
+                    <p class="text-2xl font-bold pathway-${pathwayKey}">${pathway.label}</p>
+                    <p class="text-sm mt-2">Based on your current trajectory, you are on track for this outcome. Keep up the great work!</p>
+                `;
+            }
+            elements.projectionResultEl.innerHTML = projectionHTML;
+        }
+
+        // --- Initial Load & Event Listeners ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // FIX: Moved the elements object definition inside this listener
+            // to ensure all HTML elements are loaded before the script tries to access them.
+            elements = {
+                cgpaSlider: document.getElementById('cgpa'),
+                techSkillsSlider: document.getElementById('techSkills'),
+                projectsSlider: document.getElementById('projects'),
+                cgpaValue: document.getElementById('cgpaValue'),
+                techSkillsValue: document.getElementById('techSkillsValue'),
+                projectsValue: document.getElementById('projectsValue'),
+                pathwayResult: document.getElementById('pathwayResult'),
+                readinessScoreEl: document.getElementById('readinessScore'),
+                scoreBar: document.getElementById('scoreBar'),
+                chatContainer: document.getElementById('chat-container'),
+                chatForm: document.getElementById('chat-form'),
+                chatInput: document.getElementById('chat-input'),
+                typingIndicator: document.getElementById('typing-indicator'),
+                goalSelector: document.getElementById('goal-selector'),
+                resumeModal: document.getElementById('resume-modal'),
+                closeResumeModal: document.getElementById('close-resume-modal'),
+                resumeFileInput: document.getElementById('resume-file-input'),
+                analyzeResumeBtn: document.getElementById('analyze-resume-btn'),
+                skillCalculatorBtn: document.getElementById('skill-calculator-btn'),
+                skillCalculatorModal: document.getElementById('skill-calculator-modal'),
+                closeSkillModal: document.getElementById('close-skill-modal'),
+                calculateSkillScoreBtn: document.getElementById('calculate-skill-score-btn'),
+                leetcodeProblems: document.getElementById('leetcode-problems'),
+                devSkill: document.getElementById('dev-skill'),
+                certifications: document.getElementById('certifications'),
+                navLinks: document.querySelectorAll('.nav-link'),
+                pages: document.querySelectorAll('.page'),
+                analyticsChartEl: document.getElementById('analyticsChart'),
+                skillChartEl: document.getElementById('skillChart'),
+                themeSelector: document.getElementById('theme-selector'),
+                currentTimeEl: document.getElementById('current-time'),
+                currentDateEl: document.getElementById('current-date'),
+                currentLocationEl: document.getElementById('current-location'),
+                systemLogEl: document.getElementById('system-log'),
+                gradYearInput: document.getElementById('grad-year'),
+                projectionBtn: document.getElementById('projection-btn'),
+                projectionResultEl: document.getElementById('projection-result'),
+            };
+
+            state.chatHistory.push({
+                    sender: 'bot',
+                    message: "Hello! I'm your AI Placement Advisor for the SRM Ghaziabad campus. Let's get you ready for your dream job. Ask me anything, or type 'start mock interview' to practice."
+                });
+
+            updateStatus();
+            renderChat();
+            applyTheme('default'); // Apply default theme on load
+            
+            // Initialize Time and Location
+            updateTime();
+            setInterval(updateTime, 1000);
+            if(elements.currentLocationEl) elements.currentLocationEl.textContent = "Location: Modinagar, Uttar Pradesh, India";
+
+            // Initialize System Log
+            updateLog("System Initialized...");
+            setTimeout(() => updateLog("Connecting to Chrono-Matrix..."), 1000);
+            setTimeout(() => updateLog("<span class='text-green-400'>Connection Successful.</span>"), 2500);
+            setTimeout(() => updateLog("Calibrating Readiness Sensors..."), 3000);
+
+            [elements.cgpaSlider, elements.techSkillsSlider, elements.projectsSlider].forEach(s => {
+                if(s) s.addEventListener('input', handleSliderChange)
+            });
+            if(elements.chatForm) elements.chatForm.addEventListener('submit', handleChatSubmit);
+            if(elements.closeResumeModal) elements.closeResumeModal.addEventListener('click', () => elements.resumeModal.classList.remove('active'));
+            if(elements.analyzeResumeBtn) elements.analyzeResumeBtn.addEventListener('click', handleResumeAnalysis);
+            if(elements.skillCalculatorBtn) elements.skillCalculatorBtn.addEventListener('click', () => elements.skillCalculatorModal.classList.add('active'));
+            if(elements.closeSkillModal) elements.closeSkillModal.addEventListener('click', () => elements.skillCalculatorModal.classList.remove('active'));
+            if(elements.calculateSkillScoreBtn) elements.calculateSkillScoreBtn.addEventListener('click', handleSkillCalculation);
+            
+            elements.navLinks.forEach(link => {
+                if(link) link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    showPage(e.currentTarget.dataset.page);
+                });
+            });
+            
+            const quickActionResume = document.getElementById('quick-action-resume');
+            if(quickActionResume) quickActionResume.addEventListener('click', () => elements.resumeModal.classList.add('active'));
+            
+            const quickActionSkills = document.getElementById('quick-action-skills');
+            if(quickActionSkills) quickActionSkills.addEventListener('click', () => elements.skillCalculatorModal.classList.add('active'));
+
+            const quickActionChat = document.getElementById('quick-action-chat');
+            if(quickActionChat) quickActionChat.addEventListener('click', () => showPage('chat'));
+
+            if(elements.goalSelector) elements.goalSelector.addEventListener('change', (e) => {
+                const goal = e.target.value;
+                if (!goal) return;
+                const goalLabel = PATHWAY_THRESHOLDS[goal].label;
+                const userMessage = `I want to get into the '${goalLabel}' pathway. What is the most efficient thing I can do right now?`;
+                state.chatHistory.push({ sender: 'user', message: userMessage });
+                renderChat();
+                getAIResponse(userMessage);
+                e.target.value = "";
+            });
+
+            if(elements.themeSelector) elements.themeSelector.addEventListener('change', (e) => {
+                applyTheme(e.target.value);
+            });
+
+            if(elements.projectionBtn) elements.projectionBtn.addEventListener('click', handleProjection);
+        });
+    </script>
+</body>
+</html>
